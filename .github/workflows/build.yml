@@ -1,0 +1,43 @@
+name: Build RSS dashboard
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '3 * * * *'
+    - cron: '18,33,48 * * * *'
+permissions: {}
+concurrency:
+  group: report
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Build and publish private Markdown report
+        env:
+          DEPLOY_KEY: ${{ secrets.REPORT_KEY }}
+          REPORT_REPO: ${{ secrets.REPORT_REPO }}
+          HOST_KEY: ${{ secrets.HOST_KEY }}
+          TICK: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$HOST_KEY" > ~/.ssh/known_hosts
+          unset DEPLOY_KEY HOST_KEY
+          export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o BatchMode=yes'
+          git clone -q --depth 1 "git@github.com:$REPORT_REPO.git" project
+          cd project
+          git config user.name report-builder
+          git config user.email report-builder@users.noreply.github.com
+          if [[ "$TICK" == '18,33,48 * * * *' ]]; then
+            python3 -B board.py
+          else
+            python3 -B board.py --all
+          fi
+          git add REPORT.md inbox.json state.json
+          git diff --cached --quiet && exit 0
+          git commit -qm 'Build current report'
+          git push -q origin HEAD:main
