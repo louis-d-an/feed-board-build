@@ -1,6 +1,11 @@
 name: Build RSS dashboard
 on:
   workflow_dispatch:
+    inputs:
+      focus:
+        description: Build only the priority feed
+        type: boolean
+        default: false
   schedule:
     - cron: '3 * * * *'
     - cron: '18,33,48 * * * *'
@@ -19,6 +24,7 @@ jobs:
           REPORT_REPO: ${{ secrets.REPORT_REPO }}
           HOST_KEY: ${{ secrets.HOST_KEY }}
           TICK: ${{ github.event.schedule }}
+          FOCUS: ${{ inputs.focus }}
         shell: bash
         run: |
           set -euo pipefail
@@ -32,7 +38,7 @@ jobs:
           cd project
           git config user.name report-builder
           git config user.email report-builder@users.noreply.github.com
-          if [[ "$TICK" == '18,33,48 * * * *' ]]; then
+          if [[ "$TICK" == '18,33,48 * * * *' || "$FOCUS" == 'true' ]]; then
             python3 -B board.py
           else
             python3 -B board.py --all
